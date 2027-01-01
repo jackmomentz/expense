@@ -257,6 +257,8 @@ const options = (select, list, chosen) => {
   if (list.some(o => o[0] === chosen)) select.value = chosen;
 };
 
+const sorted = list => [...list].sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }));
+
 function show() {
   const today = todayOf(), m = monthOf(date), d = parse(date);
   $('day').textContent = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + ' \u25BE';
@@ -272,7 +274,7 @@ function show() {
   $('spent').textContent = 'Spent ' + money(f.spent);
   $('daily').textContent = ready ? 'Daily limit ' + money(f.daily) : 'No monthly amount yet';
 
-  options($('type'), data.types.map(t => [t, t]), $('type').value);
+  options($('type'), sorted(data.types).map(t => [t, t]), $('type').value);
   $('list').replaceChildren(...f.entries.map(entryRow));
   if (!$('typesBox').hidden) showTypes();
   showMonth(m, monthOf(today));
@@ -302,7 +304,7 @@ function entryRow(e) {
   amount.setAttribute('aria-label', 'Edit amount in RM');
   const type = el('select');
   type.setAttribute('aria-label', 'Edit expense type');
-  options(type, [...new Set([...data.types, e.type])].map(t => [t, t]), e.type);
+  options(type, sorted(new Set([...data.types, e.type])).map(t => [t, t]), e.type);
   const top = el('div', '', { className: 'row' }), bottom = el('div', '', { className: 'row' }), form = el('form');
   top.append(amount, type);
   bottom.append(el('button', 'Save', { className: 'main' }), button('Cancel', () => { editing = null; show(); }, ''),
@@ -322,7 +324,7 @@ function entryRow(e) {
 }
 
 function showTypes() {
-  $('types').replaceChildren(...data.types.map(t => {
+  $('types').replaceChildren(...sorted(data.types).map(t => {
     const l = el('div', '', { className: 'line' });
     l.append(el('span', t), button('Rename', () => renameType(t)), button('Delete', () => deleteType(t)));
     return item(l);
