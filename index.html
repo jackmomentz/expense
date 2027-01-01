@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Expenses">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#F4F6F5">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<title>JWA Expenses</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #F4F6F5; color: #16211D; font-family: -apple-system, system-ui, sans-serif; font-size: 16px;
+         padding: calc(env(safe-area-inset-top) + 8px) 20px calc(env(safe-area-inset-bottom) + 24px); }
+  /* Keeps the area behind the camera clear while scrolling */
+  #top { position: fixed; z-index: 2; inset: 0 0 auto; height: env(safe-area-inset-top); background: #F4F6F5; }
+  #mark { position: fixed; z-index: 1; top: calc(env(safe-area-inset-top) + 88px); left: 50%; width: 300px; height: 300px;
+          margin-left: -150px; pointer-events: none; }
+  main { max-width: 430px; margin: auto; display: flex; flex-direction: column; gap: 14px; }
+  section { background: #fff; border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 10px; }
+  h1, h2 { margin: 0; }
+  h2 { font-size: 18px; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .apart { justify-content: space-between; }
+  input, select, button { font: inherit; min-height: 44px; border-radius: 12px; }
+  input, select { font-size: 17px; border: 1px solid #8A9994; padding: 0 12px; background: #fff; color: inherit; min-width: 0; }
+  input { flex: 1; width: 100%; }
+  button { border: 1px solid #0B6B53; background: #fff; color: #0B6B53; font-weight: 600; padding: 0 14px; white-space: nowrap; touch-action: manipulation; }
+  button.main { background: #0B6B53; color: #fff; }
+  button.plain { border: 0; background: none; padding: 0 6px; }
+  button.start { align-self: flex-start; padding: 0; }
+  button.danger { color: #B3261E; border-color: #B3261E; }
+  button.arrow { border: 0; background: none; color: #16211D; font-size: 28px; width: 44px; padding: 0; }
+  button:disabled { opacity: .4; }
+  #dayBtn { flex: 1; min-height: 80px; border: 1px solid #C5D0CC; border-radius: 16px; color: #16211D; }
+  #dayBtn h1 { font-size: 32px; }
+  #dayBtn div, .muted { color: #4F5D58; }
+  #dayBtn div { font-weight: 400; }
+  #left { font-size: 44px; font-weight: 700; overflow-wrap: anywhere; }
+  .bar { height: 12px; border-radius: 6px; background: #E1E7E4; overflow: hidden; }
+  #fill { height: 12px; }
+  .small { font-size: 15px; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { border-top: 1px solid #E1E7E4; }
+  li form { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; }
+  li form .row button { flex: 1; }
+  .line { display: flex; align-items: center; gap: 8px; min-height: 52px; }
+  .line > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .line b { font-weight: 600; }
+  #grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; font-size: 13px; color: #4F5D58; }
+  #grid button { padding: 0; border-radius: 10px; border: 1px solid #E1E7E4; color: #16211D; font-weight: 400; font-size: 16px; }
+  #grid button.today { border: 2px solid #0B6B53; }
+  #grid button.chosen { background: #0B6B53; color: #fff; }
+  #carryBtn { min-height: 52px; font-size: 17px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div id="top"></div>
+<img id="mark" src="watermark.png" alt="">
+<main>
+  <header class="row">
+    <button class="arrow" id="prev" aria-label="Previous day">&#8249;</button>
+    <button id="dayBtn"><h1 id="day"></h1><div id="daySub"></div></button>
+    <button class="arrow" id="next" aria-label="Next day">&#8250;</button>
+  </header>
+
+  <section id="calendar" hidden>
+    <div class="row apart">
+      <button id="calPrev" aria-label="Previous month">&#8249;</button>
+      <h2 id="calTitle"></h2>
+      <button id="calNext" aria-label="Next month">&#8250;</button>
+    </div>
+    <div id="grid"></div>
+    <button id="goToday">Go to today</button>
+  </section>
+
+  <section>
+    <div id="left"></div>
+    <div class="bar"><div id="fill"></div></div>
+    <div class="row apart small"><span id="spent"></span><span class="muted" id="daily"></span></div>
+  </section>
+
+  <section>
+    <h2>Add expense</h2>
+    <form class="row" id="addForm">
+      <input id="amount" class="money" inputmode="numeric" autocomplete="off" aria-label="Amount in RM" placeholder="RM 0.00">
+      <select id="type" aria-label="Expense type"></select>
+      <button class="main">Add</button>
+    </form>
+    <ul id="list"></ul>
+    <button class="plain start" id="manage">Manage expense types</button>
+    <div id="typesBox" hidden>
+      <ul id="types"></ul>
+      <form class="row" id="typeForm">
+        <input id="newType" maxlength="20" autocomplete="off" aria-label="New expense type" placeholder="New type">
+        <button>Add type</button>
+      </form>
+    </div>
+  </section>
+
+  <section>
+    <div class="row apart"><h2 id="month"></h2><button id="budgetBtn">Set monthly amount</button></div>
+    <form class="row" id="budgetForm" hidden>
+      <input id="budget" class="money" inputmode="numeric" autocomplete="off" aria-label="Monthly amount in RM">
+      <button class="main">Save</button>
+    </form>
+    <ul id="summary"></ul>
+    <button class="plain start" id="bonusBtn">+ Add bonus</button>
+    <form id="bonusForm" hidden>
+      <input id="bonus" class="money" inputmode="numeric" autocomplete="off" aria-label="Bonus amount in RM" placeholder="Bonus (RM)">
+      <div class="row" style="margin-top:8px">
+        <input id="note" maxlength="30" autocomplete="off" aria-label="Bonus note" placeholder="Note, e.g. Lottery">
+        <button class="main">Save</button>
+      </div>
+    </form>
+  </section>
+
+  <div class="row apart" id="targetRow">
+    <b id="targetLabel"></b>
+    <select id="target" aria-labelledby="targetLabel"></select>
+  </div>
+  <button class="main" id="carryBtn"></button>
+
+  <section>
+    <h2>Backup</h2>
+    <div class="row">
+      <button id="backup">Back up</button>
+      <button id="restore">Restore</button>
+      <input type="file" id="file" hidden>
+    </div>
+    <div class="muted small" id="lastBackup"></div>
+  </section>
+</main>
+
+<script>
+// All money is kept in whole sen, so there are no rounding errors
+const KEY = 'jwa-expenses', OLD_COPY = 'jwa-expenses-monthly-copy';
+const $ = id => document.getElementById(id);
+
+// ---------- Dates ----------
+const pad = n => String(n).padStart(2, '0');
+const iso = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d || 1); };
+const todayOf = () => iso(new Date());
+const monthOf = date => date.slice(0, 7);
+const shift = (m, by) => { const d = parse(m); return monthOf(iso(new Date(d.getFullYear(), d.getMonth() + by, 1))); };
+const daysIn = m => { const d = parse(m); return new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); };
+const monthName = m => parse(m).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+
+// ---------- Money ----------
+const number = new Intl.NumberFormat('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = c => (c < 0 ? '-' : '') + 'RM ' + number.format(Math.abs(c) / 100);
+const toCents = text => Number(text.replace(/\D/g, '').slice(0, 11));
+const add = list => list.reduce((t, i) => t + i.cents, 0);
+
+// ---------- Saved data ----------
+const blank = () => ({ version: 2, types: ['Food', 'Transport', 'Bills', 'Other'], budgets: {}, bonuses: [], carry: {}, entries: [], lastBackup: '' });
+const isMonth = s => typeof s === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(s);
+const isDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && iso(parse(s)) === s;
+const isText = s => typeof s === 'string' && s.trim() !== '';
+const isAmount = n => Number.isSafeInteger(n) && n > 0;
+const isObject = o => !!o && typeof o === 'object' && !Array.isArray(o);
+
+// Returns usable data, or null if it is damaged. Also converts the earlier monthly version.
+function read(d) {
+  if (!isObject(d) || !Array.isArray(d.types) || !d.types.length || !d.types.every(isText)) return null;
+  const common = { types: [...new Set(d.types)], lastBackup: typeof d.lastBackup === 'string' ? d.lastBackup : '' };
+  if (d.version === 2) {
+    const ok = Array.isArray(d.entries) && d.entries.every(e => isObject(e) && isDate(e.date) && isText(e.type) && isAmount(e.cents))
+      && Array.isArray(d.bonuses) && d.bonuses.every(b => isObject(b) && isMonth(b.month) && isText(b.note) && isAmount(b.cents))
+      && isObject(d.budgets) && Object.entries(d.budgets).every(([m, c]) => isMonth(m) && Number.isSafeInteger(c) && c >= 0)
+      && isObject(d.carry) && Object.entries(d.carry).every(([m, c]) => isMonth(m) && isObject(c) && isMonth(c.to) && c.to > m && Number.isSafeInteger(c.amount));
+    return ok ? { version: 2, ...common, budgets: d.budgets, bonuses: d.bonuses, carry: d.carry, entries: d.entries } : null;
+  }
+  if (d.version !== undefined || !Array.isArray(d.items) || !isObject(d.limits) || !Number.isSafeInteger(d.limit) || d.limit < 0
+    || !d.items.every(i => isObject(i) && isMonth(i.month) && isText(i.type) && isAmount(i.cents))
+    || !Object.entries(d.limits).every(([m, c]) => isMonth(m) && isAmount(c))) return null;
+  // Old limits were for one month each; new amounts carry on from their month
+  const now = monthOf(todayOf());
+  const used = [...d.items.map(i => i.month), ...Object.keys(d.limits), now].sort();
+  const end = shift(used[used.length - 1], 1), budgets = {};
+  for (let m = used[0], last = 0; m <= end; m = shift(m, 1)) {
+    const c = d.limits[m] ?? d.limit;
+    if (c !== last) budgets[m] = last = c;
+  }
+  return { version: 2, ...common, budgets, bonuses: [], carry: {}, entries: d.items.map(i => ({ date: i.month + '-01', type: i.type, cents: i.cents })) };
+}
+
+let data = blank(), broken = false;
+try {
+  const raw = localStorage.getItem(KEY);
+  if (raw) {
+    const saved = JSON.parse(raw), good = read(saved);
+    if (!good) broken = true;
+    else {
+      data = good;
+      if (saved.version !== 2) { localStorage.setItem(OLD_COPY, raw); localStorage.setItem(KEY, JSON.stringify(good)); }
+    }
+  }
+} catch { broken = true; }
+
+// Group expenses by month once per change, so drawing the screen stays quick
+let byMonth;
+function group() {
+  byMonth = new Map();
+  for (const e of data.entries) {
+    const m = monthOf(e.date), g = byMonth.get(m);
+    if (g) { g.list.push(e); g.sum += e.cents; } else byMonth.set(m, { list: [e], sum: e.cents });
+  }
+}
+group();
+
+// Apply a change, and keep it only if the phone saves it
+function change(parts) {
+  if (broken) { alert('Saved data could not be read. Restore a backup first, so nothing is overwritten.'); return false; }
+  const next = { ...data, ...parts };
+  try { localStorage.setItem(KEY, JSON.stringify(next)); }
+  catch { alert('Could not save on this phone'); return false; }
+  data = next;
+  group();
+  show();
+  return true;
+}
+
+// ---------- Sums ----------
+const spentIn = m => byMonth.get(m)?.sum || 0;
+const budgetOf = m => { const k = Object.keys(data.budgets).filter(x => x <= m).sort().pop(); return k ? data.budgets[k] : 0; };
+const sources = m => Object.keys(data.carry).filter(k => data.carry[k].to === m).sort();
+const totalOf = m => budgetOf(m) + add(data.bonuses.filter(b => b.month === m)) + sources(m).reduce((t, k) => t + data.carry[k].amount, 0);
+const leftIn = m => totalOf(m) - (data.carry[m]?.amount || 0) - spentIn(m);
+
+function dayFigures(date) {
+  const today = todayOf(), m = monthOf(date), list = byMonth.get(m)?.list || [];
+  const entries = list.filter(e => e.date === date), spent = add(entries);
+  const moved = !!data.carry[m] && date >= today, monthLeft = leftIn(m);
+  // Money already used: earlier days, plus later days entered ahead of time
+  const other = add(list.filter(e => e.date < date || (date >= today && e.date > today && e.date !== date)));
+  const from = date <= today ? Number(date.slice(8)) : m === monthOf(today) ? Number(today.slice(8)) + 1 : 1;
+  const daily = Math.round(Math.max(0, moved ? monthLeft : totalOf(m) - other) / (daysIn(m) - from + 1));
+  const left = !moved ? daily - spent : monthLeft > 0 ? daily : spent ? Math.max(-spent, monthLeft) : 0;
+  return { entries, spent, daily, left, moved };
+}
+
+// ---------- Screen ----------
+let date = todayOf(), calMonth = '', editing = null;
+
+function el(tag, text, set) { const e = document.createElement(tag); if (text) e.textContent = text; return Object.assign(e, set); }
+const button = (text, onclick, className = 'plain') => el('button', text, { type: 'button', className, onclick });
+const line = (label, text, ...more) => { const l = el('div', '', { className: 'line' }); l.append(el('span', label), el('b', text), ...more); return l; };
+const item = (...parts) => { const li = el('li'); li.append(...parts); return li; };
+const options = (select, list, chosen) => {
+  select.replaceChildren(...list.map(o => new Option(o[1], o[0])));
+  if (list.some(o => o[0] === chosen)) select.value = chosen;
+};
+
+function show() {
+  const today = todayOf(), m = monthOf(date), d = parse(date);
+  $('day').textContent = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + ' \u25BE';
+  $('daySub').textContent = (date === today ? 'Today, ' : '') + d.getFullYear();
+  showCalendar(today);
+
+  const f = dayFigures(date), ready = totalOf(m) > 0 || budgetOf(m) > 0;
+  const used = f.daily > 0 ? f.spent / f.daily * 100 : f.spent ? 100 : 0;
+  const tone = ready && f.left < 0 ? '#B3261E' : ready && !f.moved && used >= 80 ? '#8A5300' : '#0B6B53';
+  $('left').textContent = money(ready ? f.left : f.spent);
+  $('left').style.color = $('fill').style.background = tone;
+  $('fill').style.width = (ready ? Math.min(used, 100) : 0) + '%';
+  $('spent').textContent = 'Spent ' + money(f.spent);
+  $('daily').textContent = ready ? 'Daily limit ' + money(f.daily) : 'No monthly amount yet';
+
+  options($('type'), data.types.map(t => [t, t]), $('type').value);
+  $('list').replaceChildren(...f.entries.map(entryRow));
+  if (!$('typesBox').hidden) showTypes();
+  showMonth(m, monthOf(today));
+  $('lastBackup').textContent = broken ? 'Saved data could not be read. Restore a backup.'
+    : data.lastBackup ? 'Last backup: ' + data.lastBackup : 'Not backed up yet';
+}
+
+function showCalendar(today) {
+  $('calendar').hidden = !calMonth;
+  if (!calMonth) return $('grid').replaceChildren();
+  $('calTitle').textContent = monthName(calMonth);
+  const cells = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(n => el('span', n));
+  for (let n = (parse(calMonth).getDay() + 6) % 7; n > 0; n--) cells.push(el('span'));
+  for (let n = 1; n <= daysIn(calMonth); n++) {
+    const value = calMonth + '-' + pad(n);
+    const b = button(String(n), () => go(value), (value === today ? 'today ' : '') + (value === date ? 'chosen' : ''));
+    b.setAttribute('aria-label', parse(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }));
+    cells.push(b);
+  }
+  $('grid').replaceChildren(...cells);
+}
+
+function entryRow(e) {
+  const row = item(line(e.type, money(e.cents), button('Edit', () => { editing = editing === e ? null : e; show(); })));
+  if (editing !== e) return row;
+  const amount = el('input', '', { inputMode: 'numeric', autocomplete: 'off', placeholder: number.format(e.cents / 100), oninput: format });
+  amount.setAttribute('aria-label', 'Edit amount in RM');
+  const type = el('select');
+  type.setAttribute('aria-label', 'Edit expense type');
+  options(type, [...new Set([...data.types, e.type])].map(t => [t, t]), e.type);
+  const top = el('div', '', { className: 'row' }), bottom = el('div', '', { className: 'row' }), form = el('form');
+  top.append(amount, type);
+  bottom.append(el('button', 'Save', { className: 'main' }), button('Cancel', () => { editing = null; show(); }, ''),
+    button('Delete', () => {
+      if (confirm(`Delete ${e.type} ${money(e.cents)}?`)) change({ entries: data.entries.filter(x => x !== e) });
+    }, 'danger'));
+  form.append(top, bottom);
+  form.onsubmit = ev => {
+    ev.preventDefault();
+    const cents = amount.value ? toCents(amount.value) : e.cents;
+    const next = { date: e.date, type: type.value, cents };
+    editing = null;
+    if (!change({ entries: data.entries.map(x => x === e ? next : x) })) { editing = e; show(); }
+  };
+  row.append(form);
+  return row;
+}
+
+function showTypes() {
+  $('types').replaceChildren(...data.types.map(t => {
+    const l = el('div', '', { className: 'line' });
+    l.append(el('span', t), button('Rename', () => renameType(t)), button('Delete', () => deleteType(t)));
+    return item(l);
+  }));
+}
+
+function showMonth(m, thisMonth) {
+  const left = leftIn(m), moved = data.carry[m], rows = [line('Monthly amount', money(budgetOf(m)))];
+  sources(m).forEach(k => {
+    const a = data.carry[k].amount;
+    rows.push(line((a > 0 ? 'Carried over from ' : 'Used to cover ') + monthName(k), (a > 0 ? '+ ' : '- ') + money(Math.abs(a))));
+  });
+  data.bonuses.filter(b => b.month === m).forEach(b => rows.push(line(b.note + ' (bonus)', '+ ' + money(b.cents), button('Remove', () => {
+    if (confirm(`Remove ${b.note} ${money(b.cents)}?`)) change({ bonuses: data.bonuses.filter(x => x !== b) });
+  }))));
+  if (moved) rows.push(line((moved.amount > 0 ? 'Carried over to ' : 'Covered by ') + monthName(moved.to), (moved.amount > 0 ? '- ' : '+ ') + money(Math.abs(moved.amount))));
+  rows.push(line('Spent', money(spentIn(m))));
+  const last = line('Left for the month', money(left));
+  if (left < 0) last.lastChild.style.color = '#B3261E';
+  rows.push(last);
+  $('month').textContent = monthName(m);
+  $('summary').replaceChildren(...rows.map(r => item(r)));
+  $('budget').placeholder = number.format(budgetOf(m) / 100);
+
+  const can = !moved && left !== 0 && m <= thisMonth;
+  $('targetRow').hidden = !can;
+  if (can) {
+    $('targetLabel').textContent = left < 0 ? 'Bring from' : 'Carry over to';
+    options($('target'), Array.from({ length: 12 }, (_, n) => shift(m, n + 1)).map(x => [x, monthName(x)]), $('target').value);
+  }
+  $('carryBtn').disabled = !moved && !can;
+  $('carryBtn').textContent = moved ? 'Undo transfer' : left > 0 ? 'Carry ' + money(left) : left < 0 ? 'Cover ' + money(-left) : 'Nothing to move';
+}
+
+// ---------- Actions ----------
+function go(to) {
+  date = to; calMonth = ''; editing = null;
+  $('amount').value = '';
+  $('budgetForm').hidden = $('bonusForm').hidden = true;
+  show();
+}
+const step = by => { const d = parse(date); go(iso(new Date(d.getFullYear(), d.getMonth(), d.getDate() + by))); };
+$('prev').onclick = () => step(-1);
+$('next').onclick = () => step(1);
+$('dayBtn').onclick = () => { calMonth = calMonth ? '' : monthOf(date); show(); };
+$('calPrev').onclick = () => { calMonth = shift(calMonth, -1); show(); };
+$('calNext').onclick = () => { calMonth = shift(calMonth, 1); show(); };
+$('goToday').onclick = () => go(todayOf());
+
+// Digits fill from the right, with 2 decimals fixed: 1530 becomes 15.30
+function format(e) { const c = toCents(e.target.value); e.target.value = c ? (c / 100).toFixed(2) : ''; }
+document.querySelectorAll('.money').forEach(i => { i.oninput = format; });
+
+const onSubmit = (id, run) => { $(id).onsubmit = e => { e.preventDefault(); run(); }; };
+const toggle = (id, ...inputs) => { inputs.forEach(i => { $(i).value = ''; }); $(id).hidden = !$(id).hidden; };
+
+onSubmit('addForm', () => {
+  const cents = toCents($('amount').value);
+  if (!cents) return alert('Enter an amount above 0');
+  if (change({ entries: [...data.entries, { date, type: $('type').value, cents }] })) $('amount').value = '';
+});
+
+$('budgetBtn').onclick = () => toggle('budgetForm', 'budget');
+onSubmit('budgetForm', () => {
+  const cents = toCents($('budget').value), m = monthOf(date), after = shift(m, 1);
+  if (cents) {
+    const budgets = { ...data.budgets, [m]: cents };
+    // A past month changes alone; the current or a future month also sets every month after it
+    if (m < monthOf(todayOf())) budgets[after] = budgetOf(after);
+    else Object.keys(budgets).forEach(k => { if (k > m) delete budgets[k]; });
+    if (!change({ budgets })) return;
+  }
+  $('budgetForm').hidden = true;
+});
+
+$('bonusBtn').onclick = () => toggle('bonusForm', 'bonus', 'note');
+onSubmit('bonusForm', () => {
+  const cents = toCents($('bonus').value);
+  if (!cents) return alert('Enter a bonus above 0');
+  if (change({ bonuses: [...data.bonuses, { month: monthOf(date), cents, note: $('note').value.trim() || 'Bonus' }] })) $('bonusForm').hidden = true;
+});
+
+$('carryBtn').onclick = () => {
+  const m = monthOf(date), carry = { ...data.carry };
+  if (carry[m]) delete carry[m]; else carry[m] = { to: $('target').value, amount: leftIn(m) };
+  change({ carry });
+};
+
+const taken = (name, except) => name.toLowerCase() === 'uncategorised'
+  || data.types.some(t => t !== except && t.toLowerCase() === name.toLowerCase());
+const retype = (from, to) => data.entries.map(e => e.type === from ? { ...e, type: to } : e);
+
+function renameType(old) {
+  const name = (prompt(`Rename "${old}" to:`, old) || '').trim().slice(0, 20);
+  if (!name || name === old) return;
+  if (taken(name, old)) return alert('That name is already used');
+  editing = null;
+  change({ types: data.types.map(t => t === old ? name : t), entries: retype(old, name) });
+}
+function deleteType(old) {
+  if (data.types.length === 1) return alert('Keep at least one type');
+  const count = data.entries.filter(e => e.type === old).length;
+  if (!confirm(`Delete "${old}"? ${count} expense(s) will be kept and marked Uncategorised.`)) return;
+  editing = null;
+  change({ types: data.types.filter(t => t !== old), entries: retype(old, 'Uncategorised') });
+}
+$('manage').onclick = () => { $('typesBox').hidden = !$('typesBox').hidden; if (!$('typesBox').hidden) showTypes(); };
+onSubmit('typeForm', () => {
+  const name = $('newType').value.trim();
+  if (!name) return;
+  if (taken(name)) return alert('That name is already used');
+  if (change({ types: [...data.types, name] })) { $('newType').value = ''; $('type').value = name; }
+});
+
+// ---------- Backup ----------
+$('backup').onclick = async () => {
+  if (broken) return alert('There is no readable data to back up');
+  const stamp = todayOf();
+  const file = new File([JSON.stringify(data)], `jwa-expenses-${stamp}.json`, { type: 'application/json' });
+  try {
+    if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
+    else {
+      const url = URL.createObjectURL(file);
+      el('a', '', { href: url, download: file.name }).click();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    }
+    change({ lastBackup: stamp });
+  } catch (err) {
+    if (err.name !== 'AbortError') alert('Backup failed');
+  }
+};
+$('restore').onclick = () => $('file').click();
+$('file').onchange = async () => {
+  const file = $('file').files[0];
+  if (!file) return;
+  try {
+    const good = read(JSON.parse(await file.text()));
+    if (!good) return alert('This file is not a usable backup. Nothing was changed.');
+    if (!confirm('Replace everything in the app with this backup?')) return;
+    localStorage.setItem(KEY, JSON.stringify(good));
+    data = good; broken = false; group(); go(date);
+  } catch { alert('This file could not be restored. Nothing was changed.'); }
+  finally { $('file').value = ''; }
+};
+
+show();
+navigator.storage?.persist?.().catch(() => {});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
